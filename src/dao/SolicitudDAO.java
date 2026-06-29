@@ -1,3 +1,5 @@
+// Vignoni Leandro DNI 39651446
+
 package dao;
 
 import db.ConexionDB;
@@ -6,6 +8,18 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * DAO (Data Access Object) de Solicitud.
+ *
+ * Razonamiento de diseño:
+ * - Misma idea que SolicitanteDAO: encapsula el acceso a la tabla 'solicitudes'
+ *   y expone operaciones en terminos de objetos del modelo, no de SQL.
+ * - El SQL aqui ordena por id (orden natural de insercion); el ordenamiento por
+ *   monto NO se resuelve con ORDER BY sino con un algoritmo en Java en la capa de
+ *   control, para evidenciar el algoritmo como codigo propio.
+ * - Nota: 'mapear' y la validacion de estado conviven con la persistencia para
+ *   mantener consistente lo que entra y sale de la tabla.
+ */
 public class SolicitudDAO {
 
     public void registrar(Solicitud s) throws SQLException {
@@ -57,6 +71,7 @@ public class SolicitudDAO {
         return lista;
     }
 
+    // Convierte una fila de la tabla en un objeto Solicitud del modelo.
     private Solicitud mapear(ResultSet rs) throws SQLException {
         return new Solicitud(
             rs.getInt("solicitud_id"),

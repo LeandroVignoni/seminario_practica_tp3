@@ -1,3 +1,4 @@
+// Vignoni Leandro DNI 39651446
 package vista;
 
 import control.GestorSolicitud;
@@ -7,11 +8,30 @@ import modelo.Solicitante;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.io.File;
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 
+/**
+ * Capa de vista (la "V" del patron MVC).
+ *
+ * Razonamiento de diseño:
+ * - Esta clase SOLO se ocupa de la interaccion con el usuario: dibujar la
+ *   ventana, recoger datos y mostrar resultados. No contiene logica de negocio
+ *   ni acceso a datos; para eso delega todo en GestorSolicitud. Esa frontera
+ *   clara es la esencia de MVC y permite que la interfaz cambie sin tocar las
+ *   reglas del sistema.
+ * - El manejo de excepciones se concentra aqui porque es donde se le puede
+ *   comunicar el problema al usuario. El gestor y los DAO propagan SQLException
+ *   e IllegalArgumentException hacia arriba; la vista las captura y las traduce
+ *   a mensajes entendibles.
+ */
 public class MenuCapitaLend extends JFrame {
+    // 'gestor' es el unico punto de contacto de la vista con la logica de
+    // negocio: encapsulamiento de responsabilidades entre capas.
     private final GestorSolicitud gestor;
     private JTextArea areaResultados;
 
@@ -35,7 +55,8 @@ public class MenuCapitaLend extends JFrame {
         titulo.setBorder(new EmptyBorder(0, 0, 8, 0));
         panelPrincipal.add(titulo, BorderLayout.NORTH);
 
-        JPanel panelMenu = new JPanel(new GridLayout(7, 1, 4, 4));
+        // GridLayout de 11 filas: una por cada opcion del menu.
+        JPanel panelMenu = new JPanel(new GridLayout(11, 1, 4, 4));
         panelMenu.setBorder(BorderFactory.createTitledBorder("Menu"));
         panelMenu.setPreferredSize(new Dimension(230, 0));
 
@@ -46,6 +67,10 @@ public class MenuCapitaLend extends JFrame {
         JButton btnEvaluar          = boton("5. Evaluar solicitud");
         JButton btnConsultar        = boton("6. Consultar estado");
         JButton btnReporte          = boton("7. Generar reporte");
+        JButton btnBuscarNombre     = boton("8. Buscar solicitante por nombre");
+        JButton btnOrdenarMonto     = boton("9. Ordenar solicitudes por monto");
+        JButton btnExportarCsv      = boton("10. Exportar solicitudes a CSV");
+        JButton btnImportarCsv      = boton("11. Importar solicitudes desde CSV");
 
         panelMenu.add(btnRegSolicitante);
         panelMenu.add(btnListSolicitantes);
@@ -54,6 +79,10 @@ public class MenuCapitaLend extends JFrame {
         panelMenu.add(btnEvaluar);
         panelMenu.add(btnConsultar);
         panelMenu.add(btnReporte);
+        panelMenu.add(btnBuscarNombre);
+        panelMenu.add(btnOrdenarMonto);
+        panelMenu.add(btnExportarCsv);
+        panelMenu.add(btnImportarCsv);
 
         areaResultados = new JTextArea();
         areaResultados.setEditable(false);
@@ -73,6 +102,10 @@ public class MenuCapitaLend extends JFrame {
         btnEvaluar.addActionListener(e -> accionEvaluarSolicitud());
         btnConsultar.addActionListener(e -> accionConsultarEstado());
         btnReporte.addActionListener(e -> accionGenerarReporte());
+        btnBuscarNombre.addActionListener(e -> accionBuscarSolicitantePorNombre());
+        btnOrdenarMonto.addActionListener(e -> accionOrdenarSolicitudesPorMonto());
+        btnExportarCsv.addActionListener(e -> accionExportarCsv());
+        btnImportarCsv.addActionListener(e -> accionImportarCsv());
 
         mostrar("Bienvenido al sistema CapitaLend.\nSeleccione una opcion del menu para comenzar.");
     }
@@ -80,7 +113,7 @@ public class MenuCapitaLend extends JFrame {
     private JButton boton(String texto) {
         JButton btn = new JButton(texto);
         btn.setBackground(new Color(30, 80, 130));
-        btn.setForeground(Color.WHITE);
+        btn.setForeground(Color.BLACK);
         btn.setFont(new Font("Arial", Font.PLAIN, 13));
         btn.setFocusPainted(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -185,7 +218,17 @@ public class MenuCapitaLend extends JFrame {
             if (lista.isEmpty()) { mostrar("No hay solicitudes registradas."); return; }
 
             StringBuilder sb = new StringBuilder("=== SOLICITUDES REGISTRADAS (" + lista.size() + ") ===\n\n");
-            for (Solicitud s : lista) sb.append(s.toString()).append("\n");
+
+            // Recorrido con Iterator explicito en vez de for-each. El for-each es
+            // azucar sintactico que internamente usa exactamente este mecanismo:
+            // se pide el iterador a la coleccion, se pregunta si quedan elementos
+            // con hasNext() y se obtiene el siguiente con next(). Hacerlo a mano
+            // deja a la vista el uso directo del patron Iterator.
+            Iterator<Solicitud> it = lista.iterator();
+            while (it.hasNext()) {
+                Solicitud s = it.next();
+                sb.append(s.toString()).append("\n");
+            }
             mostrar(sb.toString());
         } catch (SQLException e) {
             error("Error al obtener solicitudes: " + e.getMessage());
@@ -268,6 +311,91 @@ public class MenuCapitaLend extends JFrame {
 
         } catch (SQLException e) {
             error("Error al generar reporte: " + e.getMessage());
+        }
+    }
+
+    // Opcion 8: dispara la busqueda lineal implementada en el gestor. La vista
+    // solo pide el nombre y muestra el resultado; el algoritmo vive en el control.
+    private void accionBuscarSolicitantePorNombre() {
+        try {
+            String nombre = pedir("Nombre del solicitante a buscar:");
+            if (nombre == null) return;
+
+            Solicitante encontrado = gestor.buscarSolicitantePorNombre(nombre);
+            if (encontrado == null) {
+                mostrar("No se encontro ningun solicitante con el nombre: " + nombre);
+            } else {
+                mostrar("=== SOLICITANTE ENCONTRADO ===\n\n" + encontrado.mostrarInfo());
+            }
+        } catch (IllegalArgumentException e) {
+            error("Validacion fallida: " + e.getMessage());
+        } catch (SQLException e) {
+            error("Error de base de datos: " + e.getMessage());
+        }
+    }
+
+    // Opcion 9: pide al gestor las solicitudes ya ordenadas por monto (bubble
+    // sort en Java) y las lista de mayor a menor.
+    private void accionOrdenarSolicitudesPorMonto() {
+        try {
+            List<Solicitud> lista = gestor.ordenarSolicitudesPorMonto();
+            if (lista.isEmpty()) { mostrar("No hay solicitudes para ordenar."); return; }
+
+            StringBuilder sb = new StringBuilder(
+                "=== SOLICITUDES ORDENADAS POR MONTO (mayor a menor) ===\n\n");
+            for (Solicitud s : lista) sb.append(s.toString()).append("\n");
+            mostrar(sb.toString());
+        } catch (SQLException e) {
+            error("Error al ordenar solicitudes: " + e.getMessage());
+        }
+    }
+
+    // Opcion 10: exporta las solicitudes a un archivo CSV (persistencia
+    // complementaria a MySQL). JFileChooser permite elegir donde guardar.
+    private void accionExportarCsv() {
+        try {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle("Exportar solicitudes a CSV");
+            chooser.setSelectedFile(new File("solicitudes.csv"));
+            if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+
+            String ruta = chooser.getSelectedFile().getAbsolutePath();
+            // Conveniencia: aseguramos la extension .csv si el usuario no la puso.
+            if (!ruta.toLowerCase().endsWith(".csv")) ruta += ".csv";
+
+            gestor.exportarSolicitudesAArchivo(ruta);
+            mostrar("Solicitudes exportadas correctamente a:\n" + ruta);
+
+        } catch (IOException e) {
+            error("Error de escritura del archivo: " + e.getMessage());
+        } catch (SQLException e) {
+            error("Error de base de datos: " + e.getMessage());
+        }
+    }
+
+    // Opcion 11: importa solicitudes desde un archivo CSV y las muestra. Leer un
+    // archivo no modifica la base de datos: es solo recuperacion de informacion.
+    private void accionImportarCsv() {
+        try {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogTitle("Importar solicitudes desde CSV");
+            if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+
+            String ruta = chooser.getSelectedFile().getAbsolutePath();
+            List<Solicitud> lista = gestor.importarSolicitudesDeArchivo(ruta);
+            if (lista.isEmpty()) { mostrar("El archivo no contiene solicitudes."); return; }
+
+            StringBuilder sb = new StringBuilder(
+                "=== SOLICITUDES IMPORTADAS DESDE CSV (" + lista.size() + ") ===\n\n");
+            for (Solicitud s : lista) sb.append(s.toString()).append("\n");
+            mostrar(sb.toString());
+
+        } catch (java.io.FileNotFoundException e) {
+            error("Archivo no encontrado: " + e.getMessage());
+        } catch (NumberFormatException e) {
+            error("El archivo tiene datos numericos invalidos: " + e.getMessage());
+        } catch (IOException e) {
+            error("Error de lectura del archivo: " + e.getMessage());
         }
     }
 

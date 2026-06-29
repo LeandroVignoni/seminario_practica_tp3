@@ -1,3 +1,5 @@
+// Vignoni Leandro DNI 39651446
+
 package dao;
 
 import db.ConexionDB;
@@ -6,6 +8,19 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * DAO (Data Access Object) de Solicitante.
+ *
+ * Razonamiento de diseño:
+ * - El patron DAO aisla TODO el SQL y los detalles de JDBC en un solo lugar. El
+ *   resto del programa trabaja con objetos Solicitante y nunca ve un ResultSet
+ *   ni una sentencia SQL. Si cambiara el motor o el esquema, el impacto queda
+ *   contenido aqui.
+ * - Cada metodo usa try-with-resources para garantizar que Statement y ResultSet
+ *   se cierren siempre, aun si hay error (gestion segura de recursos).
+ * - Se usa PreparedStatement con parametros (?) en vez de concatenar strings:
+ *   previene inyeccion SQL y maneja bien tipos como fechas y numeros.
+ */
 public class SolicitanteDAO {
 
     public void registrar(Solicitante s) throws SQLException {
@@ -45,6 +60,9 @@ public class SolicitanteDAO {
         return null;
     }
 
+    // Traduce una fila del ResultSet a un objeto del modelo. Centralizar este
+    // "mapeo" evita repetir la conversion en cada consulta y mantiene un unico
+    // punto de verdad sobre como se construye un Solicitante desde la BD.
     private Solicitante mapear(ResultSet rs) throws SQLException {
         return new Solicitante(
             rs.getInt("solicitante_id"),

@@ -24,3 +24,20 @@ Seleccionar Platform Independent → ZIP → extraer el .jar
 ## Contraseña MySQL
 Si tu root tiene contraseña, editarla en:
 src/db/ConexionDB.java → línea: private static final String PASSWORD = "";
+
+## Funcionalidades
+
+### Algoritmos en Java (control)
+- **Buscar solicitante por nombre** (opción 8): búsqueda lineal implementada en Java, recorriendo la lista en memoria (no usa `WHERE` de SQL).
+- **Ordenar solicitudes por monto** (opción 9): ordenamiento por bubble sort de mayor a menor, implementado en Java (no usa `ORDER BY` ni `Collections.sort`).
+- El listado de solicitudes usa un `Iterator` explícito (`hasNext()`/`next()`) para evidenciar el manejo directo de iteradores.
+
+### Persistencia en archivos CSV (complementaria a MySQL)
+Los archivos CSV **no reemplazan** la base de datos: MySQL sigue siendo la fuente de verdad. El CSV permite exportar y recuperar datos en un archivo portable.
+La lógica de I/O está centralizada en `src/util/GestorArchivos.java`
+(`BufferedWriter`/`FileWriter` para escribir y `BufferedReader`/`FileReader` para leer), siguiendo el mismo criterio de separación de responsabilidades que los DAO.
+
+- **Exportar solicitudes a CSV** (opción 10): elige la ubicación con `JFileChooser`
+  y guarda todas las solicitudes (con cabecera) en un archivo `.csv`.
+- **Importar solicitudes desde CSV** (opción 11): elige un archivo con `JFileChooser`,
+  lo lee línea por línea y muestra las solicitudes recuperadas (no modifica la base).
